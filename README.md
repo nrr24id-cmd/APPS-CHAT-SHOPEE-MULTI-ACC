@@ -1,4 +1,4 @@
-# Chat Toko
+# APPS CHAT SHOPEE MULTI ACC
 
 Aplikasi kecil di tray Windows atau menu bar macOS untuk chat beberapa toko Shopee sekaligus. Satu tab per toko, memakai halaman web chat Shopee Seller yang asli, ditambah notifikasi sistem saat pembeli mengirim pesan.
 
