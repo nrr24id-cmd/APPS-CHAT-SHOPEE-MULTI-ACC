@@ -1,39 +1,57 @@
-# Membuat versi macOS
+# Versi macOS
 
-Belum ada kodenya. Ini rencana dan hal yang perlu diperhatikan. Padanan tiap bagian ada di `windows/ChatTokoWeb.cs`, dan `core/shopee.js` dipakai apa adanya.
+Butuh macOS 14 ke atas. Jalan di Mac Intel dan Apple Silicon.
 
-## Alat
+## Pasang
 
 ```sh
-xcode-select --install
+xcode-select --install   # sekali saja, kalau belum punya swiftc
+./macos/build.sh
+cp -R "build/Chat Toko.app" /Applications/
+open "/Applications/Chat Toko.app"
 ```
 
-Cukup Swift dan `swiftc` dari Command Line Tools; proyek Xcode tidak wajib.
+Saat pertama dibuka, pilih **Allow** pada permintaan notifikasi. Kalau terlewat: System Settings > Notifications > Chat Toko. Lalu login Shopee di tiap tab.
 
-## Padanan
+## Daftar toko
 
-| Kebutuhan | Windows | macOS |
-|---|---|---|
-| Webview | WebView2 | `WKWebView` |
-| Sesi terpisah per toko | folder data per toko | `WKWebsiteDataStore(forIdentifier:)`, butuh macOS 14 |
-| Menyuntik skrip | `AddScriptToExecuteOnDocumentCreatedAsync` | `WKUserScript` |
-| Membaca hasil | `ExecuteScriptAsync` | `evaluateJavaScript` |
-| Ikon tray | `NotifyIcon` | `NSStatusItem` (menu bar) |
-| Notifikasi | balon tray | `UNUserNotificationCenter` |
-| Tetap hidup di latar | jendela dipindah ke luar layar | `ProcessInfo.beginActivity`, `inactiveSchedulingPolicy = .none` |
-| Jalan otomatis | shortcut Startup | `SMAppService` |
+Tab dan notifikasi memakai nama toko dari akun yang login. Nama di `toko.txt` hanya tampil sebelum login, dan menentukan jumlah serta urutan tab.
 
-## Yang perlu diperhatikan
+Klik ikon di menu bar, **Ubah daftar toko**, tulis satu nama per baris, simpan, lalu keluar dan buka lagi aplikasinya. Berkasnya `~/Library/Application Support/Chat Toko/toko.txt`.
 
-- Setel `customUserAgent` menjadi Chrome desktop. Identitas bawaan `WKWebView` kemungkinan ditolak halaman chat.
-- `UNUserNotificationCenter` hanya bekerja di dalam paket `.app` yang punya bundle identifier. Untuk pemakaian sendiri, tanda tangan ad-hoc (`codesign --sign -`) biasanya cukup.
-- Jangan keluar saat jendela terakhir ditutup (`applicationShouldTerminateAfterLastWindowClosed` mengembalikan `false`).
-- Jangan membuka percakapan secara otomatis, karena itu menandainya sudah dibaca.
+Sesi login terikat pada nama toko: nama yang diganti harus login ulang.
 
-## Urutan kerja yang disarankan
+## Pakai
 
-1. Satu jendela, satu `WKWebView`, login, pastikan halaman chat terbuka.
-2. Suntik `shopee.js`, cetak hasil `__ct.pantau()` tiap detik.
-3. Tambah notifikasi dengan aturan di [ARSITEKTUR.md](ARSITEKTUR.md).
-4. Tambah toko kedua dengan data store terpisah.
-5. Ikon menu bar, sembunyikan jendela, jalan otomatis.
+| Aksi | Hasil |
+|---|---|
+| Tombol tutup jendela atau Cmd+W | Sembunyi, pemantauan jalan terus, ikon Dock hilang |
+| Ikon menu bar > **Buka chat**, atau klik notifikasi | Jendela terbuka lagi |
+| Ikon menu bar > **Tes notifikasi** | Mencoba notifikasi |
+| Ikon menu bar > **Jalankan saat login** | Menyalakan atau mematikan jalan otomatis |
+| Cmd+Q atau **Keluar** | Berhenti total |
+
+Angka di ikon menu bar adalah pesan belum dibaca. Tanda `!` berarti ada toko yang perlu login.
+
+## Privasi
+
+Sesi login disimpan macOS di `~/Library/WebKit/id.chattoko.mac/`. Log di `~/Library/Logs/ChatToko.log` mencatat kejadian (nama toko, jumlah chat), bukan isi pesan.
+
+## Pengembangan
+
+```sh
+./macos/uji.sh
+```
+
+| Berkas | Isi |
+|---|---|
+| `macos/Inti.swift` | daftar toko, sesi, aturan notifikasi |
+| `macos/Web.swift` | webview dan pembacaan lewat `core/shopee.js` |
+| `macos/ChatToko.swift` | jendela, menu bar, notifikasi |
+| `macos/uji.swift` | uji untuk dua berkas pertama |
+
+Beda dengan WebView2 yang perlu diketahui:
+
+- Halaman tidak memakai `Notification` bawaan webview: diberi pengganti yang diam dan melapor `granted`.
+- `inactiveSchedulingPolicy = .none` saja tidak cukup; timer halaman tersembunyi tetap melambat jadi sekali per detik. Aplikasi mematikan `hiddenPageDOMTimerThrottlingEnabled`, pengaturan WebKit yang tidak resmi.
+- Halaman tersembunyi tetap melapor `document.visibilityState` sebagai `hidden`.

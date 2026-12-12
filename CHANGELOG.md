@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Aplikasi macOS: fitur sama dengan versi Windows, ikon di menu bar.
+
 ## 0.1.0
 
 Rilis pertama.

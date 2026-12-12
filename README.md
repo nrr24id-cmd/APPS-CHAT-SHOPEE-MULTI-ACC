@@ -1,6 +1,6 @@
 # Chat Toko
 
-Aplikasi kecil di tray Windows untuk chat beberapa toko Shopee sekaligus. Satu tab per toko, memakai halaman web chat Shopee Seller yang asli, ditambah notifikasi Windows saat pembeli mengirim pesan.
+Aplikasi kecil di tray Windows atau menu bar macOS untuk chat beberapa toko Shopee sekaligus. Satu tab per toko, memakai halaman web chat Shopee Seller yang asli, ditambah notifikasi sistem saat pembeli mengirim pesan.
 
 > Proyek pribadi. **Tidak berafiliasi dengan dan tidak didukung oleh Shopee.**
 
@@ -18,7 +18,7 @@ Aplikasi kecil di tray Windows untuk chat beberapa toko Shopee sekaligus. Satu t
 | Platform | Keadaan |
 |---|---|
 | Windows 10 / 11 (x64) | Tahap awal. Login dan pembacaan chat sudah jalan; notifikasi dari pesan pembeli sungguhan belum diuji menyeluruh. |
-| macOS | Belum ada. Panduan untuk membuatnya di [docs/MACOS.md](docs/MACOS.md). |
+| macOS 14+ | Tahap awal. Login dan pembacaan chat sudah jalan dan tes notifikasi tampil; notifikasi dari pesan pembeli sungguhan belum diuji menyeluruh. Cara pasang di [docs/MACOS.md](docs/MACOS.md). |
 
 ## Pasang (Windows)
 
@@ -66,6 +66,7 @@ Jalan otomatis: jalankan `.\windows\pasang-autostart.cmd` sekali. Untuk membatal
 ```
 core/shopee.js   jembatan ke halaman chat, dipakai semua platform
 windows/         aplikasi Windows (C#, WinForms, WebView2)
+macos/           aplikasi macOS (Swift, AppKit, WKWebView)
 docs/            cara kerja dan panduan macOS
 ```
 
