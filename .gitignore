@@ -1,0 +1,7 @@
+*.exe
+*.dll
+*.log
+data/
+toko.txt
+.DS_Store
+build/
