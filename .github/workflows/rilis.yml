@@ -29,14 +29,16 @@ jobs:
           lipo -archs "$APP/Contents/MacOS/ChatToko"
           ditto -c -k --keepParent "$APP" "ChatToko-$VERSI-macos.zip"
 
+          # DMG berisi aplikasi dan pintasan Applications: tinggal diseret.
           mkdir -p build/isi
           ditto "$APP" "build/isi/Chat Toko.app"
-          pkgbuild --analyze --root build/isi build/komponen.plist
-          # Tanpa ini pemasang bisa menimpa salinan lain alih-alih memasang ke /Applications.
-          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' build/komponen.plist
-          pkgbuild --root build/isi --component-plist build/komponen.plist --install-location /Applications \
-            --identifier id.chattoko.mac --version "$VERSI" "ChatToko-$VERSI-macos.pkg"
-          pkgutil --payload-files "ChatToko-$VERSI-macos.pkg"
+          ln -s /Applications build/isi/Applications
+          DMG="ChatToko-$VERSI-macos.dmg"
+          hdiutil create -volname "Chat Toko" -srcfolder build/isi -fs HFS+ -format UDZO "$DMG"
+          hdiutil attach -nobrowse -readonly -mountpoint build/pasang "$DMG"
+          ls -l build/pasang
+          codesign --verify "build/pasang/Chat Toko.app"
+          hdiutil detach build/pasang
       - uses: actions/upload-artifact@v7
         with:
           name: mac
@@ -106,7 +108,7 @@ jobs:
 
           | Sistem | File |
           |---|---|
-          | macOS 14+ (Intel dan Apple Silicon) | `.pkg` (pemasang) atau `.zip` (aplikasi) |
+          | macOS 14+ (Intel dan Apple Silicon) | `.dmg` (buka, seret ke Applications) atau `.zip` |
           | Windows 10/11 x64 | `-windows.zip`, baca `BACA-DULU.txt` |
 
           Aplikasi ini tidak ditandatangani resmi, jadi sistem akan memperingatkan:
@@ -116,5 +118,10 @@ jobs:
           Shopee pernah memblokir versi macOS sebagai akses otomatis. Sudah diperbaiki di 0.2.1, tetapi belum teruji lama.
           Kalau tab bertuliskan `diblokir`, jangan dimuat ulang berulang-ulang.
           CATATAN
+          # Menjalankan ulang mengganti draft lama. Rilis yang sudah terbit tidak disentuh.
+          if lama=$(gh release view "v$VERSI" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null); then
+            [ "$lama" = true ] || { echo "v$VERSI sudah terbit; naikkan nomor versi."; exit 1; }
+            gh release delete "v$VERSI" --repo "$GITHUB_REPOSITORY" --yes
+          fi
           gh release create "v$VERSI" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "v$VERSI" --notes-file catatan.md ChatToko-*
