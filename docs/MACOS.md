@@ -31,7 +31,9 @@ Sesi login terikat pada nama toko: nama yang diganti harus login ulang.
 | Ikon menu bar > **Jalankan saat login** | Menyalakan atau mematikan jalan otomatis |
 | Cmd+Q atau **Keluar** | Berhenti total |
 
-Angka di ikon menu bar adalah pesan belum dibaca. Tanda `!` berarti ada toko yang perlu login.
+Angka di ikon menu bar adalah pesan belum dibaca. Tanda `!` berarti ada toko yang tidak terpantau; tabnya bertuliskan `login`, `diblokir`, atau `bukan chat`. **Muat ulang** selalu kembali ke halaman chat.
+
+Kalau tab bertuliskan `diblokir`, Shopee menganggap aksesnya otomatis. Jangan dimuat ulang berulang-ulang. Kalau sering terjadi, berhenti memakai aplikasi ini untuk toko tersebut supaya akunnya tidak terkena pembatasan.
 
 ## Privasi
 
@@ -52,6 +54,7 @@ Sesi login disimpan macOS di `~/Library/WebKit/id.chattoko.mac/`. Log di `~/Libr
 
 Beda dengan WebView2 yang perlu diketahui:
 
+- Identitas peramban mengikuti Safari yang terpasang. Versi pertama mengaku Chrome, dan Shopee mengalihkannya ke `/verify/traffic/error`.
 - Halaman tidak memakai `Notification` bawaan webview: diberi pengganti yang diam dan melapor `granted`.
 - `inactiveSchedulingPolicy = .none` saja tidak cukup; timer halaman tersembunyi tetap melambat jadi sekali per detik. Aplikasi mematikan `hiddenPageDOMTimerThrottlingEnabled`, pengaturan WebKit yang tidak resmi.
 - Halaman tersembunyi tetap melapor `document.visibilityState` sebagai `hidden`.

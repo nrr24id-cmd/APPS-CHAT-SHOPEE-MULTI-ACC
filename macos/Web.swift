@@ -1,8 +1,8 @@
 // Webview satu toko dan pembacaan halaman chat lewat core/shopee.js.
 import WebKit
 
-// Identitas bawaan WKWebView kemungkinan ditolak halaman chat.
-private let identitas = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+// Identitas harus sesuai mesinnya, yaitu Safari. Mengaku Chrome membuat Shopee memblokir.
+private let versiSafari = Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "26.0"
 
 // Melapor "granted" supaya Shopee tidak menampilkan banner "notifikasi diblokir", tapi diam
 // karena app sudah memberi notifikasi sendiri.
@@ -27,6 +27,7 @@ struct Hasil: Decodable {
 @MainActor func buatWebView(simpanan: WKWebsiteDataStore, jembatan: String) -> WKWebView {
     let atur = WKWebViewConfiguration()
     atur.websiteDataStore = simpanan
+    atur.applicationNameForUserAgent = "Version/\(versiSafari) Safari/605.1.15"
     atur.preferences.inactiveSchedulingPolicy = .none // halaman tidak dibekukan saat di luar layar
     // Tanpa ini timer halaman tersembunyi melambat jadi sekali per detik. Kunci ini tidak resmi,
     // jadi diperiksa dulu supaya app tidak crash kalau macOS versi baru membuangnya.
@@ -37,9 +38,7 @@ struct Hasil: Decodable {
         atur.userContentController.addUserScript(
             WKUserScript(source: skrip, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
-    let web = WKWebView(frame: .zero, configuration: atur)
-    web.customUserAgent = identitas
-    return web
+    return WKWebView(frame: .zero, configuration: atur)
 }
 
 // Nama toko dari akun yang login. Jawaban Shopee juga berisi token, jadi hanya namanya yang keluar dari halaman.

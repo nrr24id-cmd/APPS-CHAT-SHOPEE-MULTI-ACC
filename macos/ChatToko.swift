@@ -16,7 +16,8 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
     let web: WKWebView
     let tombol: NSButton
     var pemantau: Pemantau
-    var perluLogin = false
+    var keadaan = Keadaan.chat
+    var keChatSesudahLogin = false
     var namaLogin: String? // nama toko di Shopee; `nama` tetap jadi kunci sesi
     var cariNamaPada = Date.distantPast
     var tampil: String { namaLogin ?? nama }
@@ -118,7 +119,9 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
             let tombol = NSButton(title: nama, target: self, action: #selector(klikTab(_:)))
             tombol.tag = daftar.count
             bar.addArrangedSubview(tombol)
-            daftar.append(Toko(nama: nama, web: web, tombol: tombol, mulai: mulai))
+            let toko = Toko(nama: nama, web: web, tombol: tombol, mulai: mulai)
+            toko.namaLogin = UserDefaults.standard.string(forKey: "nama." + nama)
+            daftar.append(toko)
             web.load(URLRequest(url: alamat))
             catat("[\(nama)] membuka halaman chat")
         }
@@ -179,9 +182,8 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
         for x in daftar { x.tombol.bezelColor = x === t ? NSColor(red: 238 / 255, green: 77 / 255, blue: 45 / 255, alpha: 1) : nil }
     }
 
-    @objc private func muatUlang() {
-        if aktif.web.url == nil || aktif.perluLogin { aktif.web.load(URLRequest(url: alamat)) } else { aktif.web.reload() }
-    }
+    // Selalu kembali ke halaman chat, dari halaman mana pun.
+    @objc private func muatUlang() { aktif.web.load(URLRequest(url: alamat)) }
 
     @objc private func tampilkan() {
         tersembunyi = false
@@ -244,16 +246,30 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
     }
 
     private func cek(_ t: Toko) async {
-        let login = perluLogin(t.web.url)
-        if login != t.perluLogin {
-            t.perluLogin = login
-            if login { (t.namaLogin, t.cariNamaPada) = (nil, .distantPast) } // bisa login dengan akun lain
-            let tempat = login ? " di " + (t.web.url?.host ?? "") + (t.web.url?.path ?? "") : ""
-            catat("[\(t.nama)] \(login ? "perlu login" : "sudah login")\(tempat)")
-            // Hanya sesi yang putus di tengah jalan yang dinotifikasi.
-            if login && t.pemantau.sudahBaca { beritahu(t, "Sesi Shopee habis - \(t.tampil)", "Klik untuk login lagi.") }
+        let kini = keadaan(t.web.url)
+        if kini != t.keadaan {
+            t.keadaan = kini
+            let tempat = (t.web.url?.host ?? "") + (t.web.url?.path ?? "")
+            catat("[\(t.nama)] \(kini) di \(tempat)")
+            // Halaman login sungguhan bisa berarti ganti akun: nama toko dicari lagi nanti.
+            if kini == .login && tempat.contains("login") {
+                t.keChatSesudahLogin = true
+                t.namaLogin = nil
+                t.cariNamaPada = .distantPast
+                UserDefaults.standard.removeObject(forKey: "nama." + t.nama)
+            }
+            // Hanya yang terjadi di tengah jalan yang dinotifikasi.
+            if t.pemantau.sudahBaca && kini == .login { beritahu(t, "Sesi Shopee habis - \(t.tampil)", "Klik untuk login lagi.") }
+            if t.pemantau.sudahBaca && kini == .diblokir {
+                beritahu(t, "Shopee memblokir sementara - \(t.tampil)", "Chat toko ini tidak terpantau. Jangan dimuat ulang berulang-ulang.")
+            }
         }
-        if login { return }
+        // Sesudah login Shopee membuka beranda Seller Centre; kembali ke chat sekali saja.
+        if kini == .lain && t.keChatSesudahLogin && !t.web.isLoading {
+            t.keChatSesudahLogin = false
+            t.web.load(URLRequest(url: alamat))
+        }
+        if kini == .chat { t.keChatSesudahLogin = false } else { return }
 
         if tersembunyi && Date().timeIntervalSince(t.dimuatPada) > muatUlangDetik {
             t.dimuatPada = Date()
@@ -265,7 +281,10 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
         if hasil.siap && t.namaLogin == nil && Date().timeIntervalSince(t.cariNamaPada) > 30 {
             t.cariNamaPada = Date()
             t.namaLogin = await bacaNamaLogin(t.web)
-            if let nama = t.namaLogin { catat("[\(t.nama)] nama toko: \(nama)") }
+            if let nama = t.namaLogin {
+                UserDefaults.standard.set(nama, forKey: "nama." + t.nama) // supaya tidak ditanyakan lagi ke Shopee
+                catat("[\(t.nama)] nama toko: \(nama)")
+            }
         }
         let pertama = !t.pemantau.sudahBaca
         let baru = t.pemantau.olah(hasil.chat)
@@ -281,17 +300,23 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
 
     private func perbaruiAngka() {
         var total = 0
-        var adaLogin = false
+        var adaMasalah = false
         for t in daftar {
             total += t.pemantau.belum
-            adaLogin = adaLogin || t.perluLogin
-            let label = t.tampil + (t.perluLogin ? " - login" : t.pemantau.belum > 0 ? " (\(t.pemantau.belum))" : "")
+            adaMasalah = adaMasalah || t.keadaan != .chat
+            let status = switch t.keadaan {
+                case .login: " - login"
+                case .diblokir: " - diblokir"
+                case .lain: " - bukan chat"
+                case .chat: t.pemantau.belum > 0 ? " (\(t.pemantau.belum))" : ""
+            }
+            let label = t.tampil + status
             if t.tombol.title != label { t.tombol.title = label }
         }
-        let angka = adaLogin ? "!" : total > 0 ? String(total) : ""
+        let angka = adaMasalah ? "!" : total > 0 ? String(total) : ""
         if ikonMenu.button?.title != angka {
             ikonMenu.button?.title = angka
-            ikonMenu.button?.toolTip = adaLogin ? "Chat Toko - perlu login" : total > 0 ? "Chat Toko - \(total) belum dibaca" : "Chat Toko"
+            ikonMenu.button?.toolTip = adaMasalah ? "Chat Toko - ada toko yang tidak terpantau" : total > 0 ? "Chat Toko - \(total) belum dibaca" : "Chat Toko"
         }
     }
 
@@ -356,7 +381,6 @@ private let galatJaringan = [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOu
         }
         let ukuran = NSRect(x: 0, y: 0, width: lebar, height: windowFeatures.height?.doubleValue ?? 650)
         let anak = WKWebView(frame: ukuran, configuration: configuration)
-        anak.customUserAgent = web.customUserAgent
         anak.uiDelegate = self
         let sembul = NSWindow(contentRect: ukuran, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         sembul.title = "Chat Toko - \(daftar.first { $0.web === web }?.tampil ?? "login")"

@@ -21,10 +21,13 @@ func ujiInti() {
     periksa(idSimpan("toko-a") == idSimpan("toko-a"), "sesi toko tetap sama antar pembukaan")
     periksa(idSimpan("toko-a") != idSimpan("toko-b"), "sesi tiap toko terpisah")
 
-    periksa(perluLogin(URL(string: "https://seller.shopee.co.id/buyer/login?next=x")), "halaman login dikenali")
-    periksa(perluLogin(URL(string: "https://shopee.co.id/verify/captcha")), "halaman captcha dikenali")
-    periksa(!perluLogin(URL(string: "https://seller.shopee.co.id/new-webchat/conversations?a=login")), "halaman chat bukan login")
-    periksa(!perluLogin(nil), "belum ada alamat bukan login")
+    func di(_ alamat: String) -> Keadaan { keadaan(URL(string: alamat)) }
+    periksa(di("https://seller.shopee.co.id/new-webchat/conversations?a=login") == .chat, "halaman chat dikenali")
+    periksa(di("https://seller.shopee.co.id/buyer/login?next=x") == .login, "halaman login dikenali")
+    periksa(di("https://shopee.co.id/verify/captcha") == .login, "captcha perlu tindakan pemilik")
+    periksa(di("https://shopee.co.id/verify/traffic/error?x=1") == .diblokir, "blokir lalu lintas bukan sesi habis")
+    periksa(di("https://seller.shopee.co.id/") == .lain, "beranda Seller Centre bukan halaman chat")
+    periksa(keadaan(nil) == .chat, "belum ada alamat dianggap sedang memuat chat")
 
     var p = Pemantau(mulai: 1000)
     periksa(p.olah([chat("ani", id: "1", waktu: 2000, belum: 2), chat("budi", id: "5", waktu: 500, belum: 1)]) == [], "bacaan pertama tidak dinotifikasi")
@@ -76,7 +79,8 @@ func tunggu(_ detik: Double) async {
     periksa(hasil?.chat.count == 1 && hasil?.chat.first?.id == "m1" && hasil?.chat.first?.dariPembeli == true, "isi chat terbaca")
     periksa(hasil?.izin == "granted", "Notification bawaan halaman diganti dan diizinkan")
     let agen = try? await web.evaluateJavaScript("navigator.userAgent") as? String
-    periksa(agen?.contains("Chrome/") == true, "halaman melihat identitas Chrome")
+    periksa(agen?.contains("Version/") == true && agen?.contains("Safari/605") == true && agen?.contains("Chrome") == false,
+            "identitas sesuai mesinnya (Safari), bukan mengaku Chrome")
 
     jendela.orderOut(nil)
     await tunggu(1)

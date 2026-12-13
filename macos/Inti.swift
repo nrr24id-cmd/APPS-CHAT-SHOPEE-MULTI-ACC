@@ -22,10 +22,16 @@ func idSimpan(_ nama: String) -> UUID {
     return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
 }
 
-func perluLogin(_ url: URL?) -> Bool {
-    guard let url else { return false }
-    return ((url.host ?? "") + url.path)
-        .range(of: "login|signin|verify|captcha", options: [.regularExpression, .caseInsensitive]) != nil
+enum Keadaan { case chat, login, diblokir, lain }
+
+// Halaman apa yang sedang tampil. Chat hanya terpantau saat keadaannya .chat.
+func keadaan(_ url: URL?) -> Keadaan {
+    guard let url else { return .chat } // masih memuat
+    let tempat = (url.host ?? "") + url.path
+    func ada(_ pola: String) -> Bool { tempat.range(of: pola, options: [.regularExpression, .caseInsensitive]) != nil }
+    if ada("verify/traffic") { return .diblokir } // pemblokiran Shopee, bukan sesi habis
+    if ada("login|signin|verify|captcha") { return .login }
+    return url.path.hasPrefix("/new-webchat") ? .chat : .lain
 }
 
 struct Chat: Decodable {

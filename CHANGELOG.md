@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- macOS: tidak lagi mengaku Chrome. Shopee memblokir kedua toko ke halaman verifikasi lalu lintas.
+- macOS: kembali ke halaman chat sesudah login, dan tab menandai toko yang tidak terpantau.
+- macOS: nama toko disimpan, jadi tidak ditanyakan ke Shopee setiap kali dibuka.
+
 ## 0.2.0
 
 - Aplikasi macOS: fitur sama dengan versi Windows, ikon di menu bar.
