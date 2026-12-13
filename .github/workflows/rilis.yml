@@ -1,0 +1,120 @@
+# Membangun file unduhan Windows dan macOS, lalu menaruhnya di draft rilis.
+# Jalankan dari tab Actions. Nomor versi diambil dari macos/Info.plist.
+name: Rilis
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    outputs:
+      versi: ${{ steps.versi.outputs.versi }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: versi
+        run: echo "versi=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' macos/Info.plist)" >> "$GITHUB_OUTPUT"
+      - name: Uji
+        run: ./macos/uji.sh
+      - name: Bangun dan kemas
+        env:
+          VERSI: ${{ steps.versi.outputs.versi }}
+        run: |
+          ./macos/build.sh
+          APP="build/Chat Toko.app"
+          codesign --verify "$APP"
+          lipo -archs "$APP/Contents/MacOS/ChatToko"
+          ditto -c -k --keepParent "$APP" "ChatToko-$VERSI-macos.zip"
+
+          mkdir -p build/isi
+          ditto "$APP" "build/isi/Chat Toko.app"
+          pkgbuild --analyze --root build/isi build/komponen.plist
+          # Tanpa ini pemasang bisa menimpa salinan lain alih-alih memasang ke /Applications.
+          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' build/komponen.plist
+          pkgbuild --root build/isi --component-plist build/komponen.plist --install-location /Applications \
+            --identifier id.chattoko.mac --version "$VERSI" "ChatToko-$VERSI-macos.pkg"
+          pkgutil --payload-files "ChatToko-$VERSI-macos.pkg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: ChatToko-*-macos.*
+
+  windows:
+    runs-on: windows-latest
+    needs: mac
+    env:
+      VERSI: ${{ needs.mac.outputs.versi }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ambil WebView2
+        shell: pwsh
+        run: |
+          $v = '1.0.4370.26'
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$v/microsoft.web.webview2.$v.nupkg" -OutFile wv2.zip
+          Expand-Archive wv2.zip wv2
+          Copy-Item wv2/lib/net462/Microsoft.Web.WebView2.Core.dll, wv2/lib/net462/Microsoft.Web.WebView2.WinForms.dll, wv2/runtimes/win-x64/native/WebView2Loader.dll windows/
+      - name: Bangun
+        shell: cmd
+        run: windows\build.cmd
+      - name: Kemas
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory paket/ChatToko/windows, paket/ChatToko/core | Out-Null
+          Copy-Item windows/ChatTokoWeb.exe, windows/*.dll, windows/pasang-autostart.cmd paket/ChatToko/windows/
+          Copy-Item core/shopee.js paket/ChatToko/core/
+          Copy-Item LICENSE paket/ChatToko/
+          Copy-Item wv2/LICENSE.txt paket/ChatToko/LICENSE-WebView2.txt
+          @(
+            'Chat Toko untuk Windows',
+            '',
+            '1. Ekstrak seluruh folder ini. Jangan pindahkan .exe sendirian.',
+            '2. Buat windows\toko.txt berisi nama toko, satu per baris (tanpa file ini: toko1 dan toko2).',
+            '3. Buka windows\ChatTokoWeb.exe, lalu login di tiap tab.',
+            '',
+            'Butuh WebView2 Runtime (sudah ada di Windows 11).',
+            'Kalau muncul peringatan SmartScreen: More info > Run anyway.',
+            'Jangan bagikan folder windows\data: isinya sesi login toko.'
+          ) | Set-Content paket/ChatToko/BACA-DULU.txt
+          $zip = "ChatToko-$env:VERSI-windows.zip"
+          Compress-Archive paket/ChatToko $zip
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip)).Entries.FullName
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: ChatToko-*-windows.zip
+
+  draft:
+    runs-on: ubuntu-latest
+    needs: [mac, windows]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - name: Buat draft rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSI: ${{ needs.mac.outputs.versi }}
+        run: |
+          cat > catatan.md <<'CATATAN'
+          Proyek pribadi. **Tidak berafiliasi dengan dan tidak didukung oleh Shopee.**
+
+          | Sistem | File |
+          |---|---|
+          | macOS 14+ (Intel dan Apple Silicon) | `.pkg` (pemasang) atau `.zip` (aplikasi) |
+          | Windows 10/11 x64 | `-windows.zip`, baca `BACA-DULU.txt` |
+
+          Aplikasi ini tidak ditandatangani resmi, jadi sistem akan memperingatkan:
+          - **macOS:** System Settings > Privacy & Security > **Open Anyway**.
+          - **Windows:** **More info > Run anyway**.
+
+          Shopee pernah memblokir versi macOS sebagai akses otomatis. Sudah diperbaiki di 0.2.1, tetapi belum teruji lama.
+          Kalau tab bertuliskan `diblokir`, jangan dimuat ulang berulang-ulang.
+          CATATAN
+          gh release create "v$VERSI" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "v$VERSI" --notes-file catatan.md ChatToko-*
